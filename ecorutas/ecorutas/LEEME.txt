@@ -1,0 +1,21 @@
+ECORUTAS - Agencia de viajes (aplicación Java).
+
+=== IMPORTANTE (VS Code / Cursor + extensión Java) ===
+Abre la carpeta del PROYECTO que contiene este archivo y el pom.xml, por ejemplo:
+  ...\ecorutas
+NO abras solo la subcarpeta:
+  ...\ecorutas\src\ecorutas
+Si abres solo "src\ecorutas", el compilador no ve Paquete.java, Cola.java, etc. y aparece
+"Unresolved compilation problems" al ejecutar.
+
+Tras abrir la carpeta correcta: menú Java "Clean Java Language Server Workspace" o recargar ventana,
+espera a que Maven termine de importar el proyecto.
+
+=== Ejecutar con Maven (desde la carpeta ecorutas) ===
+  mvn -q compile exec:java -Dexec.mainClass=ecorutas.Main
+
+=== Sin Maven (desde la carpeta src) ===
+  javac ecorutas/*.java
+  java ecorutas.Main
+
+El sistema inicia sin datos precargados. Registre clientes, paquetes y servicios desde el menú.
