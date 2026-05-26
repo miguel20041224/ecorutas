@@ -1069,6 +1069,39 @@ public class AgenciaEcorutas {
         return false;
     }
 
+
+    public Cliente[] snapshotClientes() {
+        return snapshotDesdeLista(clientes);
+    }
+
+    public Paquete[] snapshotPaquetes() {
+        return snapshotDesdeLista(paquetes);
+    }
+
+    public ServicioAdicional[] snapshotServicios() {
+        return snapshotDesdeLista(serviciosAdicionales);
+    }
+
+    public Reserva[] snapshotReservas() {
+        return snapshotDesdeLista(reservas);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T[] snapshotDesdeLista(ListaEnlazada<T> lista) {
+        int n = lista.tamano();
+        Nodo<T> node = lista.getCabeza();
+        if (n == 0 || node == null) {
+            return (T[]) new Object[0];
+        }
+        T[] arr = (T[]) java.lang.reflect.Array.newInstance(node.dato.getClass(), n);
+        int i = 0;
+        while (node != null && i < n) {
+            arr[i++] = node.dato;
+            node = node.siguiente;
+        }
+        return arr;
+    }
+
     private static String formatear(double v) {
         return String.format("%.0f", v);
     }
