@@ -8,6 +8,7 @@ public class AgenciaEcorutas {
     private final ListaEnlazada<Cliente> clientes = new ListaEnlazada<>();
     private final ListaEnlazada<Paquete> paquetes = new ListaEnlazada<>();
     private final ListaEnlazada<ServicioAdicional> serviciosAdicionales = new ListaEnlazada<>();
+    private final ListaEnlazada<AsociacionPaqueteServicio> serviciosPorPaquete = new ListaEnlazada<>();
     private final ListaEnlazada<Reserva> reservas = new ListaEnlazada<>();
     private final Cola<SolicitudAtencion> colaAtencion = new Cola<>();
     private final ListaEnlazada<ListaEsperaPaqueteFecha> listasEsperaPorFecha = new ListaEnlazada<>();
@@ -47,6 +48,166 @@ public class AgenciaEcorutas {
         paquetes.agregarFinal(p);
         return "Paquete creado correctamente.";
     }
+
+    public String crearServicio(String codigo, String nombre, double precioUnitario,
+                                ServicioAdicional.ModoCalculo modo, int cupoMaxCola,
+                                CategoriaServicio categoria, EstadoServicio estado, boolean disponible) {
+        if (codigo == null || codigo.isBlank()) {
+            return "Error: el código del servicio es obligatorio.";
+        }
+        String cod = codigo.trim().toUpperCase();
+        if (buscarServicio(cod) != null) {
+            return "Error: ya existe un servicio con código " + cod;
+        }
+        if (nombre == null || nombre.isBlank()) {
+            return "Error: el nombre del servicio es obligatorio.";
+        }
+        if (precioUnitario < 0) {
+            return "Error: precio unitario inválido.";
+        }
+        if (cupoMaxCola < 0) {
+            return "Error: cupo máximo inválido (use 0 si no aplica).";
+        }
+        serviciosAdicionales.agregarFinal(new ServicioAdicional(cod, nombre.trim(), precioUnitario,
+                modo, cupoMaxCola, categoria, estado, disponible));
+        return "Servicio " + cod + " registrado correctamente.";
+    }
+
+    public String actualizarServicio(String codigo, String nombre, double precioUnitario,
+                                     ServicioAdicional.ModoCalculo modo, int cupoMaxCola,
+                                     CategoriaServicio categoria, EstadoServicio estado,
+                                     Boolean disponible) {
+        ServicioAdicional s = buscarServicio(codigo);
+        if (s == null) {
+            return "Error: servicio no encontrado.";
+        }
+        if (nombre != null && !nombre.isBlank()) {
+            s.setNombre(nombre.trim());
+        }
+        if (precioUnitario >= 0) {
+            s.setPrecioUnitario(precioUnitario);
+        }
+        if (modo != null) {
+            s.setModo(modo);
+        }
+        if (cupoMaxCola >= 0) {
+            s.setCupoMaxCola(cupoMaxCola);
+        }
+        if (categoria != null) {
+            s.setCategoria(categoria);
+        }
+        if (estado != null) {
+            s.setEstado(estado);
+        }
+        if (disponible != null) {
+            s.setDisponible(disponible);
+        }
+        return "Servicio " + s.getCodigo() + " actualizado.";
+    }
+
+    public String eliminarServicio(String codigo) {
+        ServicioAdicional s = buscarServicio(codigo);
+        if (s == null) {
+            return "Error: servicio no encontrado.";
+        }
+        if (servicioEnUsoEnReservasActivas(s.getCodigo())) {
+            return "Error: el servicio está en reservas activas y no puede eliminarse.";
+        }
+        if (servicioAsociadoAPaquete(s.getCodigo())) {
+            return "Error: el servicio está asociado a paquetes. Desasócielo primero.";
+        }
+        final String cod = s.getCodigo();
+        boolean ok = serviciosAdicionales.eliminarPrimeroQueCumple(
+                e -> e.getCodigo().equalsIgnoreCase(cod));
+        return ok ? "Servicio " + cod + " eliminado." : "Error al eliminar el servicio.";
+    }
+
+    public String asociarServicioAPaquete(String codigoPaquete, String codigoServicio,
+                                          int cantidad, boolean incluidoEnPrecioBase) {
+        Paquete p = buscarPaquete(codigoPaquete);
+        if (p == null) {
+            return "Error: paquete no encontrado.";
+        }
+        ServicioAdicional s = buscarServicio(codigoServicio);
+        if (s == null) {
+            return "Error: servicio no encontrado.";
+        }
+        if (!s.estaOperativo()) {
+            return "Error: el servicio no está disponible para asociar.";
+        }
+        AsociacionPaqueteServicio existente = buscarAsociacionPaqueteServicio(p.getCodigo(), s.getCodigo());
+        if (existente != null) {
+            existente.setCantidad(cantidad);
+            existente.setIncluidoEnPrecioBase(incluidoEnPrecioBase);
+            return "Asociación actualizada para paquete " + p.getCodigo() + " y servicio " + s.getCodigo() + ".";
+        }
+        serviciosPorPaquete.agregarFinal(new AsociacionPaqueteServicio(
+                p.getCodigo(), s.getCodigo(), cantidad, incluidoEnPrecioBase));
+        return "Servicio " + s.getCodigo() + " asociado al paquete " + p.getCodigo() + ".";
+    }
+
+    public String desasociarServicioDePaquete(String codigoPaquete, String codigoServicio) {
+        AsociacionPaqueteServicio a = buscarAsociacionPaqueteServicio(codigoPaquete, codigoServicio);
+        if (a == null) {
+            return "Error: no existe esa asociación.";
+        }
+        final String codP = a.getCodigoPaquete();
+        final String codS = a.getCodigoServicio();
+        boolean ok = serviciosPorPaquete.eliminarPrimeroQueCumple(
+                e -> e.mismaClave(codP, codS));
+        return ok ? "Servicio desasociado del paquete." : "Error al desasociar.";
+    }
+
+    public double calcularPrecioTotalPaquetePorPersona(String codigoPaquete) {
+        Paquete p = buscarPaquete(codigoPaquete);
+        if (p == null) {
+            return -1;
+        }
+        double total = p.getPrecioPorPersona();
+        Nodo<AsociacionPaqueteServicio> n = serviciosPorPaquete.getCabeza();
+        while (n != null) {
+            AsociacionPaqueteServicio a = n.dato;
+            if (a.getCodigoPaquete().equals(p.getCodigo()) && a.isIncluidoEnPrecioBase()) {
+                ServicioAdicional s = buscarServicio(a.getCodigoServicio());
+                if (s != null && s.estaOperativo()) {
+                    ListaEnlazada<LineaServicioReserva> unaLinea = new ListaEnlazada<>();
+                    unaLinea.agregarFinal(new LineaServicioReserva(s.getCodigo(), a.getCantidad()));
+                    total += calcularBrutoServicios(p, 1, unaLinea);
+                }
+            }
+            n = n.siguiente;
+        }
+        return total;
+    }
+
+    public void imprimirServiciosDePaquete(String codigoPaquete) {
+        Paquete p = buscarPaquete(codigoPaquete);
+        if (p == null) {
+            System.out.println("Paquete no encontrado.");
+            return;
+        }
+        System.out.println("Servicios del paquete " + p.getCodigo() + " (" + p.getDestino() + "):");
+        boolean alguno = false;
+        Nodo<AsociacionPaqueteServicio> n = serviciosPorPaquete.getCabeza();
+        while (n != null) {
+            AsociacionPaqueteServicio a = n.dato;
+            if (a.getCodigoPaquete().equals(p.getCodigo())) {
+                alguno = true;
+                ServicioAdicional s = buscarServicio(a.getCodigoServicio());
+                String nom = s != null ? s.getNombre() : a.getCodigoServicio();
+                System.out.println("  " + a.getCodigoServicio() + " | " + nom
+                        + " | cant " + a.getCantidad()
+                        + " | incluido en base: " + (a.isIncluidoEnPrecioBase() ? "sí" : "no"));
+            }
+            n = n.siguiente;
+        }
+        if (!alguno) {
+            System.out.println("  (sin servicios asociados)");
+        }
+        System.out.println("  Precio referencia por persona (base + incluidos): $"
+                + formatear(calcularPrecioTotalPaquetePorPersona(p.getCodigo())));
+    }
+
 
     public String encolarAtencion(SolicitudAtencion sol) {
         colaAtencion.encolar(sol);
@@ -392,7 +553,9 @@ public class AgenciaEcorutas {
         }
         while (n != null) {
             ServicioAdicional s = n.dato;
-            String linea = s.getCodigo() + " | " + s.getNombre() + " | $" + formatear(s.getPrecioUnitario());
+            String linea = s.getCodigo() + " | " + s.getNombre() + " | " + s.getCategoria()
+                    + " | $" + formatear(s.getPrecioUnitario())
+                    + " | " + s.getEstado() + " | disp: " + (s.isDisponible() ? "sí" : "no");
             if (s.getCupoMaxCola() > 0) {
                 linea = linea + " | cupo: " + s.getCupoMaxCola();
             }
@@ -451,7 +614,14 @@ public class AgenciaEcorutas {
         while (n != null) {
             LineaServicioReserva lin = n.dato;
             ServicioAdicional s = buscarServicio(lin.getCodigoServicio());
-            if (s != null && s.getCupoMaxCola() > 0) {
+            if (s == null) {
+                return "Error: servicio " + lin.getCodigoServicio() + " no existe en el catálogo.";
+            }
+            if (!s.estaOperativo()) {
+                return "Error: el servicio " + s.getNombre() + " no está disponible (estado: "
+                        + s.getEstado() + ").";
+            }
+            if (s.getCupoMaxCola() > 0) {
                 int personasInscripcion = personasReserva * Math.max(1, lin.getCantidad());
                 if (s.getColaInscripciones().tamano() + personasInscripcion > s.getCupoMaxCola()) {
                     return "Error: cupo de inscripción agotado para " + s.getNombre()
@@ -856,6 +1026,80 @@ public class AgenciaEcorutas {
             n = n.siguiente;
         }
         return null;
+    }
+
+
+    private AsociacionPaqueteServicio buscarAsociacionPaqueteServicio(String codPaquete, String codServicio) {
+        Nodo<AsociacionPaqueteServicio> n = serviciosPorPaquete.getCabeza();
+        while (n != null) {
+            if (n.dato.mismaClave(codPaquete, codServicio)) {
+                return n.dato;
+            }
+            n = n.siguiente;
+        }
+        return null;
+    }
+
+    private boolean servicioAsociadoAPaquete(String codigoServicio) {
+        Nodo<AsociacionPaqueteServicio> n = serviciosPorPaquete.getCabeza();
+        while (n != null) {
+            if (n.dato.getCodigoServicio().equalsIgnoreCase(codigoServicio)) {
+                return true;
+            }
+            n = n.siguiente;
+        }
+        return false;
+    }
+
+    private boolean servicioEnUsoEnReservasActivas(String codigoServicio) {
+        Nodo<Reserva> n = reservas.getCabeza();
+        while (n != null) {
+            Reserva r = n.dato;
+            if (r.getEstado() != EstadoReserva.CANCELADA) {
+                Nodo<LineaServicioReserva> ln = r.getServiciosAdicionales().getCabeza();
+                while (ln != null) {
+                    if (ln.dato.getCodigoServicio().equalsIgnoreCase(codigoServicio)) {
+                        return true;
+                    }
+                    ln = ln.siguiente;
+                }
+            }
+            n = n.siguiente;
+        }
+        return false;
+    }
+
+
+    public Cliente[] snapshotClientes() {
+        return snapshotDesdeLista(clientes);
+    }
+
+    public Paquete[] snapshotPaquetes() {
+        return snapshotDesdeLista(paquetes);
+    }
+
+    public ServicioAdicional[] snapshotServicios() {
+        return snapshotDesdeLista(serviciosAdicionales);
+    }
+
+    public Reserva[] snapshotReservas() {
+        return snapshotDesdeLista(reservas);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T[] snapshotDesdeLista(ListaEnlazada<T> lista) {
+        int n = lista.tamano();
+        Nodo<T> node = lista.getCabeza();
+        if (n == 0 || node == null) {
+            return (T[]) new Object[0];
+        }
+        T[] arr = (T[]) java.lang.reflect.Array.newInstance(node.dato.getClass(), n);
+        int i = 0;
+        while (node != null && i < n) {
+            arr[i++] = node.dato;
+            node = node.siguiente;
+        }
+        return arr;
     }
 
     private static String formatear(double v) {

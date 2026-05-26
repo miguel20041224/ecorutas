@@ -12,7 +12,14 @@ Tras abrir la carpeta correcta: menú Java "Clean Java Language Server Workspace
 espera a que Maven termine de importar el proyecto.
 
 === Ejecutar con Maven (desde la carpeta ecorutas) ===
+  mvn -q compile exec:java
+  (interfaz gráfica Swing por defecto)
+
   mvn -q compile exec:java -Dexec.mainClass=ecorutas.Main
+  (solo consola)
+
+  mvn -q compile exec:java -Dexec.mainClass=ecorutas.EcoRutasApp -Dexec.args=--console
+  (consola vía lanzador unificado)
 
 === Sin Maven (desde la carpeta src) ===
   javac ecorutas/*.java
