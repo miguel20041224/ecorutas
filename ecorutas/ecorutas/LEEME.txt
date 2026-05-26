@@ -19,3 +19,6 @@ espera a que Maven termine de importar el proyecto.
   java ecorutas.Main
 
 El sistema inicia sin datos precargados. Registre clientes, paquetes y servicios desde el menú.
+Opción 2b: gestión completa de servicios (CRUD, asociación con paquetes, precio total de referencia).
+
+Base de datos (fase 1): ver sql/schema.sql y variables ECORUTAS_DB_URL, ECORUTAS_DB_USER, ECORUTAS_DB_PASSWORD.

@@ -204,6 +204,166 @@ public class Main {
         System.out.println(agencia.encolarAtencion(new SolicitudAtencion(tipo, desc, idr)));
     }
 
+    private static void menuServicios(Scanner sc, AgenciaEcorutas agencia) {
+        boolean volver = false;
+        while (!volver) {
+            System.out.println("\n--- SERVICIOS TURÍSTICOS ---");
+            System.out.println("1. Registrar servicio");
+            System.out.println("2. Actualizar servicio");
+            System.out.println("3. Eliminar servicio");
+            System.out.println("4. Ver catálogo de servicios");
+            System.out.println("5. Asociar servicio a paquete");
+            System.out.println("6. Desasociar servicio de paquete");
+            System.out.println("7. Ver servicios de un paquete");
+            System.out.println("0. Volver");
+            System.out.print("Opción: ");
+            String op = sc.nextLine().trim();
+            switch (op) {
+                case "1":
+                    registrarServicio(sc, agencia);
+                    break;
+                case "2":
+                    actualizarServicioMenu(sc, agencia);
+                    break;
+                case "3":
+                    System.out.print("Código servicio: ");
+                    System.out.println(agencia.eliminarServicio(sc.nextLine().trim()));
+                    break;
+                case "4":
+                    agencia.imprimirServiciosCatalogo();
+                    break;
+                case "5":
+                    asociarServicioPaqueteMenu(sc, agencia);
+                    break;
+                case "6":
+                    System.out.print("Código paquete: ");
+                    String cp = sc.nextLine().trim();
+                    System.out.print("Código servicio: ");
+                    String cs = sc.nextLine().trim();
+                    System.out.println(agencia.desasociarServicioDePaquete(cp, cs));
+                    break;
+                case "7":
+                    System.out.print("Código paquete: ");
+                    agencia.imprimirServiciosDePaquete(sc.nextLine().trim());
+                    break;
+                case "0":
+                    volver = true;
+                    break;
+                default:
+                    System.out.println("Opción no válida.");
+            }
+        }
+    }
+
+    private static void registrarServicio(Scanner sc, AgenciaEcorutas agencia) {
+        System.out.print("Código: ");
+        String cod = sc.nextLine().trim();
+        System.out.print("Nombre: ");
+        String nom = sc.nextLine().trim();
+        System.out.print("Precio unitario: ");
+        double precio = Double.parseDouble(sc.nextLine().trim());
+        System.out.println("Modo cálculo: 1=Por persona 2=Por persona/día 3=Por día grupo 4=Por trayecto");
+        ServicioAdicional.ModoCalculo modo = modoDesdeOpcion(Integer.parseInt(sc.nextLine().trim()));
+        System.out.print("Cupo máximo cola (0=sin límite): ");
+        int cupo = Integer.parseInt(sc.nextLine().trim());
+        CategoriaServicio cat = leerCategoria(sc);
+        System.out.println("Estado: 1=Activo 2=Inactivo 3=Suspendido");
+        EstadoServicio est = estadoDesdeOpcion(Integer.parseInt(sc.nextLine().trim()));
+        System.out.print("Disponible (s/n): ");
+        boolean disp = sc.nextLine().trim().equalsIgnoreCase("s");
+        System.out.println(agencia.crearServicio(cod, nom, precio, modo, cupo, cat, est, disp));
+    }
+
+    private static void actualizarServicioMenu(Scanner sc, AgenciaEcorutas agencia) {
+        System.out.print("Código servicio: ");
+        String cod = sc.nextLine().trim();
+        System.out.print("Nuevo nombre (vacío=mantener): ");
+        String nom = sc.nextLine().trim();
+        System.out.print("Nuevo precio (-1=mantener): ");
+        double precio = Double.parseDouble(sc.nextLine().trim());
+        System.out.println("Modo: 0=mantener 1=Por persona 2=Por persona/día 3=Por día grupo 4=Por trayecto");
+        int modoOp = Integer.parseInt(sc.nextLine().trim());
+        ServicioAdicional.ModoCalculo modo = modoOp == 0 ? null : modoDesdeOpcion(modoOp);
+        System.out.print("Cupo (-1=mantener): ");
+        int cupo = Integer.parseInt(sc.nextLine().trim());
+        System.out.print("Categoría 0=mantener o elegir (1-8): ");
+        String catLine = sc.nextLine().trim();
+        CategoriaServicio cat = catLine.isEmpty() || "0".equals(catLine)
+                ? null : categoriaDesdeOpcion(Integer.parseInt(catLine));
+        System.out.println("Estado 0=mantener 1=Activo 2=Inactivo 3=Suspendido");
+        int estOp = Integer.parseInt(sc.nextLine().trim());
+        EstadoServicio est = estOp == 0 ? null : estadoDesdeOpcion(estOp);
+        System.out.print("Disponible (s/n/vacío=mantener): ");
+        String dispLine = sc.nextLine().trim();
+        Boolean disp = dispLine.isEmpty() ? null : dispLine.equalsIgnoreCase("s");
+        System.out.println(agencia.actualizarServicio(cod,
+                nom.isEmpty() ? null : nom,
+                precio < 0 ? -1 : precio,
+                modo, cupo < 0 ? -1 : cupo, cat, est, disp));
+    }
+
+    private static void asociarServicioPaqueteMenu(Scanner sc, AgenciaEcorutas agencia) {
+        System.out.print("Código paquete: ");
+        String cp = sc.nextLine().trim();
+        System.out.print("Código servicio: ");
+        String cs = sc.nextLine().trim();
+        System.out.print("Cantidad: ");
+        int cant = Integer.parseInt(sc.nextLine().trim());
+        System.out.print("¿Incluido en precio base del paquete? (s/n): ");
+        boolean incl = sc.nextLine().trim().equalsIgnoreCase("s");
+        System.out.println(agencia.asociarServicioAPaquete(cp, cs, cant, incl));
+    }
+
+    private static ServicioAdicional.ModoCalculo modoDesdeOpcion(int op) {
+        switch (op) {
+            case 2:
+                return ServicioAdicional.ModoCalculo.POR_PERSONA_POR_DIA;
+            case 3:
+                return ServicioAdicional.ModoCalculo.POR_DIA_GRUPO;
+            case 4:
+                return ServicioAdicional.ModoCalculo.POR_TRAYECTO;
+            default:
+                return ServicioAdicional.ModoCalculo.POR_PERSONA;
+        }
+    }
+
+    private static CategoriaServicio leerCategoria(Scanner sc) {
+        System.out.println("Categoría: 1=Hospedaje 2=Transporte 3=Alimentación 4=Guía 5=Seguro 6=Actividad 7=Tour 8=Otro");
+        return categoriaDesdeOpcion(Integer.parseInt(sc.nextLine().trim()));
+    }
+
+    private static CategoriaServicio categoriaDesdeOpcion(int op) {
+        switch (op) {
+            case 1:
+                return CategoriaServicio.HOSPEDAJE;
+            case 2:
+                return CategoriaServicio.TRANSPORTE;
+            case 3:
+                return CategoriaServicio.ALIMENTACION;
+            case 4:
+                return CategoriaServicio.GUIA_TURISTICO;
+            case 5:
+                return CategoriaServicio.SEGURO;
+            case 6:
+                return CategoriaServicio.ACTIVIDAD;
+            case 7:
+                return CategoriaServicio.TOUR;
+            default:
+                return CategoriaServicio.OTRO;
+        }
+    }
+
+    private static EstadoServicio estadoDesdeOpcion(int op) {
+        switch (op) {
+            case 2:
+                return EstadoServicio.INACTIVO;
+            case 3:
+                return EstadoServicio.SUSPENDIDO;
+            default:
+                return EstadoServicio.ACTIVO;
+        }
+    }
+
     private static void listaEsperaMenu(Scanner sc, AgenciaEcorutas agencia) {
         System.out.print("Código paquete: ");
         String cod = sc.nextLine().trim();
